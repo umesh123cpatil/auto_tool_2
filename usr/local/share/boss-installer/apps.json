@@ -1,0 +1,74 @@
+{
+  "apps": [
+    {
+      "id": "notepad_plus_plus",
+      "name": "Notepad++",
+      "description": "Powerful source code editor and Notepad replacement.",
+      "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.6.5/npp.8.6.5.Installer.x64.exe",
+      "dependencies": ["corefonts"],
+      "silent_flags": ["/S"],
+      "exe_path": "Program Files/Notepad++/notepad++.exe",
+      "categories": "Utility;Development;"
+    },
+    {
+      "id": "foobar2000",
+      "name": "Foobar2000",
+      "description": "Advanced freeware audio player for the Windows platform.",
+      "url": "https://www.foobar2000.org/downloads/foobar2000-x64_v2.25.9.exe",
+      "dependencies": ["corefonts"],
+      "silent_flags": ["/S"],
+      "exe_path": "Program Files/foobar2000/foobar2000.exe",
+      "categories": "AudioVideo;Player;"
+    },
+    {
+      "id": "rufus",
+      "name": "Rufus",
+      "description": "Format and create bootable USB flash drives natively mapped through Wine block structures.",
+      "url": "https://github.com/pbatard/rufus/releases/download/v3.22/rufus-3.22.exe",
+      "dependencies": [],
+      "silent_flags": [],
+      "exe_path": "rufus.exe",
+      "categories": "System;Utility;"
+    },
+    {
+      "id": "winscp",
+      "name": "WinSCP",
+      "description": "Popular graphical SFTP, FTP, and SCP client for file management and secure transfers.",
+      "url": "https://cdn.winscp.net/files/WinSCP-6.5.6-Setup.exe?secure=ZleYPhj3Stmxg-JZEhkDqA==,1781984104",
+      "dependencies": [],
+      "silent_flags": ["/VERYSILENT", "/SP-"],
+      "exe_path": "Program Files (x86)/WinSCP/WinSCP.exe",
+      "categories": "Network;FileTransfer;"
+    },
+    {
+      "id": "sumatra_pdf",
+      "name": "SumatraPDF",
+      "description": "A minimalist, lightning-fast document viewer for PDF, ePub, and comic book formats.",
+      "url": "https://www.sumatrapdfreader.org/dl/rel/3.6.1/SumatraPDF-3.6.1-64-install.exe",
+      "dependencies": [],
+      "silent_flags": ["/VERYSILENT"],
+      "exe_path": "Program Files/SumatraPDF/SumatraPDF.exe",
+      "categories": "Office;Viewer;"
+    },
+    {
+      "id": "winmerge",
+      "name": "WinMerge",
+      "description": "Visual data differencing and merging tool for file and directory comparison.",
+      "url": "https://github.com/WinMerge/winmerge/releases/download/v2.16.56.2/WinMerge-2.16.56.2-Setup.exe",
+      "dependencies": ["corefonts"],
+      "silent_flags": ["/VERYSILENT", "/SP-"],
+      "exe_path": "Program Files/WinMerge/WinMerge.exe",
+      "categories": "Development;Utility;"
+    },
+    {
+      "id": "resource_hacker",
+      "name": "Resource Hacker",
+      "description": "A freeware utility to view, modify, rename, add, delete and extract resources in 32-bit & 64-bit Windows executables.",
+      "url": "http://www.angusj.com/resourcehacker/reshacker_setup.exe",
+      "dependencies": [],
+      "silent_flags": ["/verysilent"],
+      "exe_path": "Program Files (x86)/Resource Hacker/ResourceHacker.exe",
+      "categories": "Development;Utility;"
+    }
+  ]
+}

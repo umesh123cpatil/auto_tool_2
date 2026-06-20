@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+import os
+import sys
+import json
+import urllib.request
+import subprocess
+import threading
+import shutil
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+CONFIG_PATH = "/usr/local/share/boss-installer/apps.json"
+if not os.path.exists(CONFIG_PATH):
+    CONFIG_PATH = os.path.expanduser("~/boss-dev/auto_tool_2/usr/local/share/boss-installer/apps.json")
+
+class BossInstallerApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("BOSS OS One-Click Application Installer")
+        self.root.geometry("650x480")
+        
+        self.load_config()
+        self.create_widgets()
+
+    def load_config(self):
+        try:
+            with open(CONFIG_PATH, 'r') as f:
+                self.config_data = json.load(f)
+        except Exception as e:
+            messagebox.showerror("Configuration Error", f"Failed to load control file:\n{str(e)}")
+            sys.exit(1)
+
+    def is_installed(self, app_id):
+        # State detection: If the sandbox exists, the app is installed
+        base_dir = os.path.expanduser(f"~/.boss-apps/{app_id}")
+        return os.path.exists(base_dir)
+
+    def create_widgets(self):
+        header = ttk.Label(self.root, text="Select a Windows application to manage on BOSS OS", font=("Helvetica", 12, "bold"))
+        header.pack(pady=15)
+
+        main_frame = ttk.Frame(self.root)
+        main_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=5)
+
+        self.app_list = tk.Listbox(main_frame, width=30, font=("Helvetica", 10))
+        self.app_list.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
+        self.app_list.bind('<<ListboxSelect>>', self.on_app_select)
+
+        detail_panel = ttk.Frame(main_frame)
+        detail_panel.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
+
+        self.desc_label = tk.Text(detail_panel, wrap=tk.WORD, width=30, height=9, bg=self.root.cget('bg'), bd=0, highlightthickness=0)
+        self.desc_label.pack(fill=tk.BOTH, expand=True, pady=(0, 5))
+        self.desc_label.insert(tk.END, "Select an application from the left panel to manage its deployment state.")
+        self.desc_label.config(state=tk.DISABLED)
+
+        self.progress = ttk.Progressbar(detail_panel, orient=tk.HORIZONTAL, mode='determinate')
+        self.progress.pack(fill=tk.X, pady=5)
+
+        self.status_lbl = ttk.Label(detail_panel, text="Status: Ready", font=("Helvetica", 9, "italic"))
+        self.status_lbl.pack(anchor=tk.W, pady=2)
+
+        # Dynamic Button Container
+        self.btn_frame = ttk.Frame(detail_panel)
+        self.btn_frame.pack(fill=tk.X, pady=5)
+
+        self.install_btn = ttk.Button(self.btn_frame, text="Install Application", command=self.start_install_thread)
+        self.open_btn = ttk.Button(self.btn_frame, text="Open Application", command=self.open_application)
+        self.uninstall_btn = ttk.Button(self.btn_frame, text="Uninstall", command=self.uninstall_application)
+
+        for app in self.config_data['apps']:
+            state_marker = "[Installed] " if self.is_installed(app['id']) else ""
+            self.app_list.insert(tk.END, f"{state_marker}{app['name']}")
+
+    def refresh_listbox(self, retain_selection=True):
+        selection = self.app_list.curselection()
+        self.app_list.delete(0, tk.END)
+        for app in self.config_data['apps']:
+            state_marker = "[Installed] " if self.is_installed(app['id']) else ""
+            self.app_list.insert(tk.END, f"{state_marker}{app['name']}")
+        if retain_selection and selection:
+            self.app_list.selection_set(selection[0])
+            self.on_app_select(None)
+
+    def on_app_select(self, event):
+        selection = self.app_list.curselection()
+        if not selection:
+            return
+        
+        app_idx = selection[0]
+        app_data = self.config_data['apps'][app_idx]
+        
+        self.desc_label.config(state=tk.NORMAL)
+        self.desc_label.delete(1.0, tk.END)
+        self.desc_label.insert(tk.END, f"{app_data['name']}\n\n{app_data['description']}\n\nSandbox: ~/.boss-apps/{app_data['id']}/")
+        self.desc_label.config(state=tk.DISABLED)
+
+        # Dynamic UI toggling based on installation state
+        self.install_btn.pack_forget()
+        self.open_btn.pack_forget()
+        self.uninstall_btn.pack_forget()
+
+        if self.is_installed(app_data['id']):
+            self.open_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 2))
+            self.uninstall_btn.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(2, 0))
+            self.status_lbl.config(text="Status: Installed and Ready")
+            self.progress['value'] = 100
+        else:
+            self.install_btn.pack(fill=tk.X)
+            self.install_btn.config(state=tk.NORMAL)
+            self.status_lbl.config(text="Status: Not Installed")
+            self.progress['value'] = 0
+
+    def open_application(self):
+        selection = self.app_list.curselection()
+        if not selection: return
+        app = self.config_data['apps'][selection[0]]
+        
+        base_dir = os.path.expanduser(f"~/.boss-apps/{app['id']}")
+        target_exe = os.path.join(base_dir, "drive_c", app['exe_path'])
+        
+        env = os.environ.copy()
+        env["WINEPREFIX"] = base_dir
+        
+        self.update_status(f"Launching {app['name']}...", 100)
+        # Popen is used so the GUI doesn't freeze while the app is running
+        subprocess.Popen(["wine", target_exe], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def uninstall_application(self):
+        selection = self.app_list.curselection()
+        if not selection: return
+        app = self.config_data['apps'][selection[0]]
+
+        confirm = messagebox.askyesno("Confirm Uninstall", f"Are you sure you want to completely remove {app['name']} and all its data?")
+        if not confirm: return
+
+        self.update_status("Removing application sandbox...", 50)
+        
+        # Nuke the sandbox container
+        base_dir = os.path.expanduser(f"~/.boss-apps/{app['id']}")
+        if os.path.exists(base_dir):
+            shutil.rmtree(base_dir)
+
+        # Nuke the desktop launcher
+        launcher_path = os.path.expanduser(f"~/.local/share/applications/boss-{app['id']}.desktop")
+        if os.path.exists(launcher_path):
+            os.remove(launcher_path)
+
+        self.update_status("Uninstallation complete.", 0)
+        messagebox.showinfo("Success", f"{app['name']} has been removed.")
+        self.refresh_listbox()
+
+    def start_install_thread(self):
+        selection = self.app_list.curselection()
+        if not selection: return
+        app_data = self.config_data['apps'][selection[0]]
+        
+        self.install_btn.config(state=tk.DISABLED)
+        self.app_list.config(state=tk.DISABLED)
+        
+        threading.Thread(target=self.execute_deployment, args=(app_data,), daemon=True).start()
+
+    def update_status(self, text, progress_val):
+        self.status_lbl.config(text=f"Status: {text}")
+        self.progress['value'] = progress_val
+        self.root.update_idletasks()
+
+    def execute_deployment(self, app):
+        base_dir = os.path.expanduser(f"~/.boss-apps/{app['id']}")
+        download_dir = os.path.expanduser("~/Downloads")
+        exe_name = app['url'].split('/')[-1]
+        installer_path = os.path.join(download_dir, exe_name)
+        
+        env = os.environ.copy()
+        env["WINEPREFIX"] = base_dir
+        env["WINEARCH"] = "win64"
+        env["WINEDLLOVERRIDES"] = "winemenubuilder.exe=d"
+
+        try:
+            self.update_status("Initializing runtime sandbox container...", 15)
+            subprocess.run(["wineboot", "--init"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            if app['dependencies']:
+                self.update_status("Injecting required Windows system libraries...", 40)
+                for dep in app['dependencies']:
+                    subprocess.run(["winetricks", "-q", dep], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            if not os.path.exists(installer_path):
+                self.update_status(f"Downloading installation assets...", 60)
+                headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+                req = urllib.request.Request(app['url'], headers=headers)
+                with urllib.request.urlopen(req) as response, open(installer_path, 'wb') as out_file:
+                    while True:
+                        chunk = response.read(1024 * 64)
+                        if not chunk: break
+                        out_file.write(chunk)
+
+            self.update_status("Executing silent installation payload...", 80)
+            cmd = ["wine", installer_path] + app['silent_flags']
+            subprocess.run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            self.update_status("Integrating system desktop launchers...", 95)
+            self.create_desktop_launcher(app, base_dir)
+
+            self.update_status("Deployment Successful!", 100)
+            self.root.after(0, lambda: messagebox.showinfo("Success", f"{app['name']} has been successfully installed."))
+            
+        except Exception as e:
+            self.update_status("Installation Error", 0)
+            self.root.after(0, lambda: messagebox.showerror("Deployment Failed", f"An error occurred during staging:\n{str(e)}"))
+            
+        finally:
+            self.root.after(0, self.refresh_listbox)
+            self.root.after(0, lambda: self.app_list.config(state=tk.NORMAL))
+
+    def create_desktop_launcher(self, app, prefix_path):
+        apps_menu_dir = os.path.expanduser("~/.local/share/applications")
+        os.makedirs(apps_menu_dir, exist_ok=True)
+        launcher_path = os.path.join(apps_menu_dir, f"boss-{app['id']}.desktop")
+        
+        target_exe_full = os.path.join(prefix_path, "drive_c", app['exe_path'])
+        
+        content = f"""[Desktop Entry]
+Name={app['name']} (Windows App)
+Comment={app['description']}
+Exec=env WINEPREFIX="{prefix_path}" wine "{target_exe_full}"
+Type=Application
+Terminal=false
+Categories={app['categories']}
+Icon=system-run
+"""
+        with open(launcher_path, 'w') as f:
+            f.write(content)
+        subprocess.run(["chmod", "+x", launcher_path])
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = BossInstallerApp(root)
+    root.mainloop()

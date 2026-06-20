@@ -1,0 +1,11 @@
+Package: boss-one-click-installer
+Version: 1.0.0
+Architecture: all
+Maintainer: Umesh <umesh@boss-os.org>
+Depends: python3, python3-tk, wine64 | wine, winetricks, wget
+Section: utils
+Priority: optional
+Description: One-Click Windows Application Installer for BOSS OS
+ A native GUI utility that abstracts WINE configuration, automatically
+ injecting dependencies and silently installing Windows applications
+ in isolated sandboxes.
